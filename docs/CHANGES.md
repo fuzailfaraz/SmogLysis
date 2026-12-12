@@ -47,5 +47,11 @@ All deviations, bug fixes, and schema/pipeline adjustments are logged here with 
 12. **Eliminated wide-row CTAS bottleneck, tuned session sort/temp buffers, and batched 1.8M–2.8M row operations into 16 deterministic station buckets (`sql/05_integration_clean.sql`, `sql/06_load_facts.sql`):**
     - *Reason:* Unchunked `1.83M`-row `ROW_NUMBER()` + `INSERT` under MySQL `8.0.46`'s default `128 MB` `innodb_buffer_pool_size` and `256 KB` `sort_buffer_size` triggered a Windows `APPCRASH` (`0x80000003`) in `mysqld.exe`. Replaced wide `CTAS` with narrow explicit schemas, added `air_loc_buckets` (`MOD(ABS(location_id), 16)`) and `MOD(station_key, 16)` stored-procedure batching with per-bucket `COMMIT` (keeping each station's full multi-year series intact so all 12h stuck-sensor and 3h gap-interpolation rules remain exact), cast `ROW_NUMBER()` subtraction operands to `SIGNED`, and raised session sort/temp/timeout buffers. Business rules unchanged.
 
+---
 
+## Phase 6 — Semantic Layer & OLAP (`sql/07_views.sql`, `sql/08_olap_operations.sql`)
 
+13. **Fixed unsigned subtraction, exposed `is_muharram`, and added `Muharram` to `vw_event_effect` (`sql/07_views.sql`):**
+    - *Reason:* `TO_DAYS(full_date) - ROW_NUMBER()` in `vw_smog_episodes` subtracted `BIGINT UNSIGNED` and risked out-of-range errors; wrapped `ROW_NUMBER()` in `CAST(... AS SIGNED)`. Exposed `d.is_muharram` in `vw_pm25_daily` and added `'Muharram'` to `vw_event_effect` (excluding `is_muharram` from the non-event baseline).
+14. **Preserved `Reference` vs `Low-cost` separation, guarded `STDDEV_POP` division by zero, fixed gap-aware `LAG` in C3, and cast `d.year` in `WITH ROLLUP` (`sql/08_olap_operations.sql`):**
+    - *Reason:* Queries `8.1` (Lahore roll-up), `8.2` (drill-down), and `8.3` (Lahore month×year slice) previously mixed `Reference` and `Low-cost` readings; filtered `station_type = 'Reference'` in `8.1` Lahore roll-up and grouped by `station_type` in `8.2` and `8.3`. Wrapped `STDDEV_POP(...)` denominators in `NULLIF(..., 0)` in `8.6`, enforced `DATEDIFF(full_date, prev_date) = 1` in `8.9` C3, and used `CAST(d.year AS CHAR)` in `8.1` `WITH ROLLUP`.

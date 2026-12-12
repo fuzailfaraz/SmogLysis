@@ -6,7 +6,7 @@ USE air_dw;
 CREATE OR REPLACE VIEW vw_pm25_daily AS
 SELECT f.city_key, c.city_name, c.province, f.date_key, d.full_date, d.year, d.quarter, d.month, d.month_name, d.season,
        d.day_of_week, d.is_weekend, d.is_smog_season, d.is_stubble_period, d.is_public_holiday, d.is_ramadan, d.is_eid,
-       d.is_smog_emergency, d.is_road_closure_or_event, f.station_type, f.avg_conc AS pm25_avg, f.max_conc AS pm25_max,
+       d.is_muharram, d.is_smog_emergency, d.is_road_closure_or_event, f.station_type, f.avg_conc AS pm25_avg, f.max_conc AS pm25_max,
        f.valid_hours, f.station_count, f.daily_aqi, k.category_name, k.is_unhealthy_or_worse, k.is_safe_for_outdoor_exercise,
        f.exceeds_neqs_day, f.exceeds_who_day
 FROM fact_air_quality_daily f
@@ -69,19 +69,23 @@ SELECT city_name, event_type, season, ROUND(pm25_event, 1) AS pm25_event, ROUND(
 FROM (
   SELECT city_name, 'Eid' AS event_type, season,
          AVG(CASE WHEN is_eid = 1 THEN pm25_avg END) AS pm25_event,
-         AVG(CASE WHEN is_eid + is_ramadan + is_public_holiday + is_smog_emergency = 0 THEN pm25_avg END) AS pm25_baseline
+         AVG(CASE WHEN is_eid + is_ramadan + is_muharram + is_public_holiday + is_smog_emergency = 0 THEN pm25_avg END) AS pm25_baseline
   FROM vw_city_pm25_daily GROUP BY city_name, season
   UNION ALL
   SELECT city_name, 'Ramadan', season, AVG(CASE WHEN is_ramadan = 1 THEN pm25_avg END),
-         AVG(CASE WHEN is_eid + is_ramadan + is_public_holiday + is_smog_emergency = 0 THEN pm25_avg END)
+         AVG(CASE WHEN is_eid + is_ramadan + is_muharram + is_public_holiday + is_smog_emergency = 0 THEN pm25_avg END)
+  FROM vw_city_pm25_daily GROUP BY city_name, season
+  UNION ALL
+  SELECT city_name, 'Muharram', season, AVG(CASE WHEN is_muharram = 1 THEN pm25_avg END),
+         AVG(CASE WHEN is_eid + is_ramadan + is_muharram + is_public_holiday + is_smog_emergency = 0 THEN pm25_avg END)
   FROM vw_city_pm25_daily GROUP BY city_name, season
   UNION ALL
   SELECT city_name, 'Public Holiday', season, AVG(CASE WHEN is_public_holiday = 1 THEN pm25_avg END),
-         AVG(CASE WHEN is_eid + is_ramadan + is_public_holiday + is_smog_emergency = 0 THEN pm25_avg END)
+         AVG(CASE WHEN is_eid + is_ramadan + is_muharram + is_public_holiday + is_smog_emergency = 0 THEN pm25_avg END)
   FROM vw_city_pm25_daily GROUP BY city_name, season
   UNION ALL
   SELECT city_name, 'Smog Emergency', season, AVG(CASE WHEN is_smog_emergency = 1 THEN pm25_avg END),
-         AVG(CASE WHEN is_eid + is_ramadan + is_public_holiday + is_smog_emergency = 0 THEN pm25_avg END)
+         AVG(CASE WHEN is_eid + is_ramadan + is_muharram + is_public_holiday + is_smog_emergency = 0 THEN pm25_avg END)
   FROM vw_city_pm25_daily GROUP BY city_name, season) e
 WHERE pm25_event IS NOT NULL;
 
@@ -89,7 +93,7 @@ WHERE pm25_event IS NOT NULL;
 CREATE OR REPLACE VIEW vw_smog_episodes AS
 SELECT city_name, MIN(full_date) AS start_date, MAX(full_date) AS end_date, COUNT(*) AS days, ROUND(AVG(pm25_avg), 1) AS avg_pm25
 FROM (SELECT city_name, full_date, pm25_avg,
-             TO_DAYS(full_date) - ROW_NUMBER() OVER (PARTITION BY city_name ORDER BY full_date) AS grp
+             TO_DAYS(full_date) - CAST(ROW_NUMBER() OVER (PARTITION BY city_name ORDER BY full_date) AS SIGNED) AS grp
       FROM vw_city_pm25_daily WHERE is_unhealthy_or_worse = 1) x
 GROUP BY city_name, grp;
 

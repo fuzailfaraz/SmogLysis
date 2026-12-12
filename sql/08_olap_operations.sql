@@ -6,9 +6,9 @@ USE air_dw;
 -- 8.1 ROLL-UP  (aggregate up the hierarchy; WITH ROLLUP adds subtotal + grand-total rows)
 --     city -> year -> season;  GROUPING() = 1 marks a subtotal row.
 -- =====================================================================
-SELECT IF(GROUPING(c.city_name), '** ALL CITIES **', c.city_name) AS city,
-       IF(GROUPING(d.year), '** ALL YEARS **', d.year)            AS yr,
-       IF(GROUPING(d.season), '** ALL SEASONS **', d.season)      AS season,
+SELECT IF(GROUPING(c.city_name), '** ALL CITIES **', c.city_name)         AS city,
+       IF(GROUPING(d.year), '** ALL YEARS **', CAST(d.year AS CHAR))     AS yr,
+       IF(GROUPING(d.season), '** ALL SEASONS **', d.season)              AS season,
        ROUND(AVG(f.avg_conc), 1) AS pm25_avg, COUNT(*) AS city_days
 FROM fact_air_quality_daily f
 JOIN dim_pollutant p ON p.pollutant_key = f.pollutant_key AND p.pollutant_code = 'pm25'
@@ -17,63 +17,65 @@ JOIN dim_date d ON d.date_key = f.date_key
 WHERE f.is_complete = 1 AND f.station_type = 'Reference'
 GROUP BY c.city_name, d.year, d.season WITH ROLLUP;
 
--- Roll-up hour -> day -> month -> season for one city (Lahore): coarser each time
+-- Roll-up hour -> day -> month -> season for one city (Lahore, Reference only): coarser each time
 SELECT 'hour of day' AS level, t.hour_key AS bucket, ROUND(AVG(f.concentration), 1) AS pm25
 FROM fact_air_quality f
 JOIN dim_pollutant p ON p.pollutant_key = f.pollutant_key AND p.pollutant_code = 'pm25'
-JOIN dim_station st ON st.station_key = f.station_key JOIN dim_city c ON c.city_key = st.city_key AND c.city_name = 'Lahore'
+JOIN dim_station st ON st.station_key = f.station_key AND st.station_type = 'Reference'
+JOIN dim_city c ON c.city_key = st.city_key AND c.city_name = 'Lahore'
 JOIN dim_time t ON t.hour_key = f.hour_key GROUP BY t.hour_key
 UNION ALL
 SELECT 'month', d.month, ROUND(AVG(f.avg_conc), 1)
 FROM fact_air_quality_daily f
 JOIN dim_pollutant p ON p.pollutant_key = f.pollutant_key AND p.pollutant_code = 'pm25'
 JOIN dim_city c ON c.city_key = f.city_key AND c.city_name = 'Lahore'
-JOIN dim_date d ON d.date_key = f.date_key WHERE f.is_complete = 1 GROUP BY d.month
+JOIN dim_date d ON d.date_key = f.date_key WHERE f.is_complete = 1 AND f.station_type = 'Reference' GROUP BY d.month
 UNION ALL
 SELECT CONCAT('season:', d.season), 0, ROUND(AVG(f.avg_conc), 1)
 FROM fact_air_quality_daily f
 JOIN dim_pollutant p ON p.pollutant_key = f.pollutant_key AND p.pollutant_code = 'pm25'
 JOIN dim_city c ON c.city_key = f.city_key AND c.city_name = 'Lahore'
-JOIN dim_date d ON d.date_key = f.date_key WHERE f.is_complete = 1 GROUP BY d.season;
+JOIN dim_date d ON d.date_key = f.date_key WHERE f.is_complete = 1 AND f.station_type = 'Reference' GROUP BY d.season;
 
 -- =====================================================================
 -- 8.2 DRILL-DOWN (the reverse: same measure, one level finer each step). Edit @city / @yr.
+--     Reference vs Low-cost kept separated by station_type.
 -- =====================================================================
 SET @city = 'Lahore', @yr = 2024, @mon = 12, @day = '2024-12-10';
 
--- level 1: year
-SELECT d.year, ROUND(AVG(f.avg_conc), 1) AS pm25 FROM fact_air_quality_daily f
+-- level 1: year (separated by station_type)
+SELECT f.station_type, d.year, ROUND(AVG(f.avg_conc), 1) AS pm25 FROM fact_air_quality_daily f
 JOIN dim_pollutant p ON p.pollutant_key = f.pollutant_key AND p.pollutant_code = 'pm25'
 JOIN dim_city c ON c.city_key = f.city_key AND c.city_name = @city
-JOIN dim_date d ON d.date_key = f.date_key WHERE f.is_complete = 1 GROUP BY d.year ORDER BY d.year;
+JOIN dim_date d ON d.date_key = f.date_key WHERE f.is_complete = 1 GROUP BY f.station_type, d.year ORDER BY f.station_type, d.year;
 
--- level 2: months of that year
-SELECT d.month, d.month_name, ROUND(AVG(f.avg_conc), 1) AS pm25 FROM fact_air_quality_daily f
+-- level 2: months of that year (separated by station_type)
+SELECT f.station_type, d.month, d.month_name, ROUND(AVG(f.avg_conc), 1) AS pm25 FROM fact_air_quality_daily f
 JOIN dim_pollutant p ON p.pollutant_key = f.pollutant_key AND p.pollutant_code = 'pm25'
 JOIN dim_city c ON c.city_key = f.city_key AND c.city_name = @city
-JOIN dim_date d ON d.date_key = f.date_key AND d.year = @yr WHERE f.is_complete = 1 GROUP BY d.month, d.month_name ORDER BY d.month;
+JOIN dim_date d ON d.date_key = f.date_key AND d.year = @yr WHERE f.is_complete = 1 GROUP BY f.station_type, d.month, d.month_name ORDER BY f.station_type, d.month;
 
--- level 3: days of that month
-SELECT d.full_date, d.day_of_week, ROUND(AVG(f.avg_conc), 1) AS pm25, MAX(f.daily_aqi) AS aqi FROM fact_air_quality_daily f
+-- level 3: days of that month (separated by station_type)
+SELECT f.station_type, d.full_date, d.day_of_week, ROUND(AVG(f.avg_conc), 1) AS pm25, MAX(f.daily_aqi) AS aqi FROM fact_air_quality_daily f
 JOIN dim_pollutant p ON p.pollutant_key = f.pollutant_key AND p.pollutant_code = 'pm25'
 JOIN dim_city c ON c.city_key = f.city_key AND c.city_name = @city
 JOIN dim_date d ON d.date_key = f.date_key AND d.year = @yr AND d.month = @mon WHERE f.is_complete = 1
-GROUP BY d.full_date, d.day_of_week ORDER BY d.full_date;
+GROUP BY f.station_type, d.full_date, d.day_of_week ORDER BY f.station_type, d.full_date;
 
 -- level 4: hours of that day (finest grain) with the station that reported them
-SELECT t.hour_label, t.day_part, st.station_name, ROUND(f.concentration, 1) AS pm25, f.aqi, k.category_name, f.is_interpolated
+SELECT st.station_type, t.hour_label, t.day_part, st.station_name, ROUND(f.concentration, 1) AS pm25, f.aqi, k.category_name, f.is_interpolated
 FROM fact_air_quality f
 JOIN dim_pollutant p ON p.pollutant_key = f.pollutant_key AND p.pollutant_code = 'pm25'
 JOIN dim_station st ON st.station_key = f.station_key JOIN dim_city c ON c.city_key = st.city_key AND c.city_name = @city
 JOIN dim_date d ON d.date_key = f.date_key AND d.full_date = @day
 JOIN dim_time t ON t.hour_key = f.hour_key LEFT JOIN dim_aqi_category k ON k.category_key = f.category_key
-ORDER BY st.station_name, t.hour_key;
+ORDER BY st.station_type, st.station_name, t.hour_key;
 
 -- =====================================================================
 -- 8.3 SLICE (fix ONE dimension member, keep the rest of the cube)
 -- =====================================================================
--- Slice: city = Lahore  ->  year x month matrix of PM2.5
-SELECT d.year,
+-- Slice: city = Lahore  ->  year x month matrix of PM2.5 (Reference vs Low-cost kept separated)
+SELECT f.station_type, d.year,
        ROUND(AVG(CASE WHEN d.month = 1 THEN f.avg_conc END), 1) AS jan, ROUND(AVG(CASE WHEN d.month = 2 THEN f.avg_conc END), 1) AS feb,
        ROUND(AVG(CASE WHEN d.month = 3 THEN f.avg_conc END), 1) AS mar, ROUND(AVG(CASE WHEN d.month = 4 THEN f.avg_conc END), 1) AS apr,
        ROUND(AVG(CASE WHEN d.month = 5 THEN f.avg_conc END), 1) AS may, ROUND(AVG(CASE WHEN d.month = 6 THEN f.avg_conc END), 1) AS jun,
@@ -83,7 +85,7 @@ SELECT d.year,
 FROM fact_air_quality_daily f
 JOIN dim_pollutant p ON p.pollutant_key = f.pollutant_key AND p.pollutant_code = 'pm25'
 JOIN dim_city c ON c.city_key = f.city_key AND c.city_name = 'Lahore'          -- <- the slice
-JOIN dim_date d ON d.date_key = f.date_key WHERE f.is_complete = 1 GROUP BY d.year ORDER BY d.year;
+JOIN dim_date d ON d.date_key = f.date_key WHERE f.is_complete = 1 GROUP BY f.station_type, d.year ORDER BY f.station_type, d.year;
 
 -- Slice: season = Winter -> city ranking
 SELECT c.city_name, ROUND(AVG(f.avg_conc), 1) AS winter_pm25 FROM fact_air_quality_daily f
@@ -123,18 +125,18 @@ FROM vw_city_hourly_profile WHERE station_type = 'Reference' GROUP BY city_name;
 -- =====================================================================
 -- air quality x weather (shared: city_key, date_key). Correlation of PM2.5 with temperature, wind, humidity per city.
 SELECT city_name,
-       ROUND((AVG(pm25_avg * avg_temp) - AVG(pm25_avg) * AVG(avg_temp)) / (STDDEV_POP(pm25_avg) * STDDEV_POP(avg_temp)), 3) AS corr_temp,
-       ROUND((AVG(pm25_avg * avg_wind) - AVG(pm25_avg) * AVG(avg_wind)) / (STDDEV_POP(pm25_avg) * STDDEV_POP(avg_wind)), 3) AS corr_wind,
-       ROUND((AVG(pm25_avg * avg_humidity) - AVG(pm25_avg) * AVG(avg_humidity)) / (STDDEV_POP(pm25_avg) * STDDEV_POP(avg_humidity)), 3) AS corr_humidity,
+       ROUND((AVG(pm25_avg * avg_temp) - AVG(pm25_avg) * AVG(avg_temp)) / NULLIF(STDDEV_POP(pm25_avg) * STDDEV_POP(avg_temp), 0), 3) AS corr_temp,
+       ROUND((AVG(pm25_avg * avg_wind) - AVG(pm25_avg) * AVG(avg_wind)) / NULLIF(STDDEV_POP(pm25_avg) * STDDEV_POP(avg_wind), 0), 3) AS corr_wind,
+       ROUND((AVG(pm25_avg * avg_humidity) - AVG(pm25_avg) * AVG(avg_humidity)) / NULLIF(STDDEV_POP(pm25_avg) * STDDEV_POP(avg_humidity), 0), 3) AS corr_humidity,
        COUNT(*) AS days
 FROM vw_weather_air_daily GROUP BY city_name;
 
 -- air quality x fire (shared: date_key). Correlation of PM2.5 with Punjab fires lagged 0..3 days.
 SELECT city_name,
-       ROUND((AVG(pm25_avg * hotspots) - AVG(pm25_avg) * AVG(hotspots)) / (STDDEV_POP(pm25_avg) * STDDEV_POP(hotspots)), 3) AS lag0,
-       ROUND((AVG(pm25_avg * hotspots_lag1) - AVG(pm25_avg) * AVG(hotspots_lag1)) / (STDDEV_POP(pm25_avg) * STDDEV_POP(hotspots_lag1)), 3) AS lag1,
-       ROUND((AVG(pm25_avg * hotspots_lag2) - AVG(pm25_avg) * AVG(hotspots_lag2)) / (STDDEV_POP(pm25_avg) * STDDEV_POP(hotspots_lag2)), 3) AS lag2,
-       ROUND((AVG(pm25_avg * hotspots_lag3) - AVG(pm25_avg) * AVG(hotspots_lag3)) / (STDDEV_POP(pm25_avg) * STDDEV_POP(hotspots_lag3)), 3) AS lag3
+       ROUND((AVG(pm25_avg * hotspots) - AVG(pm25_avg) * AVG(hotspots)) / NULLIF(STDDEV_POP(pm25_avg) * STDDEV_POP(hotspots), 0), 3) AS lag0,
+       ROUND((AVG(pm25_avg * hotspots_lag1) - AVG(pm25_avg) * AVG(hotspots_lag1)) / NULLIF(STDDEV_POP(pm25_avg) * STDDEV_POP(hotspots_lag1), 0), 3) AS lag1,
+       ROUND((AVG(pm25_avg * hotspots_lag2) - AVG(pm25_avg) * AVG(hotspots_lag2)) / NULLIF(STDDEV_POP(pm25_avg) * STDDEV_POP(hotspots_lag2), 0), 3) AS lag2,
+       ROUND((AVG(pm25_avg * hotspots_lag3) - AVG(pm25_avg) * AVG(hotspots_lag3)) / NULLIF(STDDEV_POP(pm25_avg) * STDDEV_POP(hotspots_lag3), 0), 3) AS lag3
 FROM vw_fire_lag
 WHERE pm25_avg IS NOT NULL AND hotspots_lag3 IS NOT NULL AND MONTH(full_date) IN (10, 11, 12) GROUP BY city_name;   -- stubble season only
 
@@ -181,11 +183,13 @@ FROM vw_city_pm25_daily GROUP BY city_name;
 SELECT city_name, ROUND(AVG(CASE WHEN is_weekend = 1 THEN pm25_avg END), 1) AS weekend,
        ROUND(AVG(CASE WHEN is_weekend = 0 THEN pm25_avg END), 1) AS weekday FROM vw_city_pm25_daily GROUP BY city_name;
 
--- C3: does rain reduce PM2.5? change from previous day to a rainy day vs to a dry day
+-- C3: does rain reduce PM2.5? change from previous day to a rainy day vs to a dry day (consecutive calendar days only)
 SELECT city_name, CASE WHEN rain_mm >= 1 THEN 'rain >= 1 mm' ELSE 'dry' END AS day_type,
        ROUND(AVG(pm25_avg - prev_pm25), 1) AS avg_change_vs_previous_day, COUNT(*) AS days FROM (
-  SELECT city_name, full_date, pm25_avg, rain_mm, LAG(pm25_avg) OVER (PARTITION BY city_name ORDER BY full_date) AS prev_pm25
-  FROM vw_weather_air_daily) x WHERE prev_pm25 IS NOT NULL GROUP BY city_name, day_type;
+  SELECT city_name, full_date, pm25_avg, rain_mm,
+         LAG(pm25_avg) OVER (PARTITION BY city_name ORDER BY full_date) AS prev_pm25,
+         LAG(full_date) OVER (PARTITION BY city_name ORDER BY full_date) AS prev_date
+  FROM vw_weather_air_daily) x WHERE prev_pm25 IS NOT NULL AND DATEDIFF(full_date, prev_date) = 1 GROUP BY city_name, day_type;
 
 -- C4: foggy / inversion days vs normal days
 SELECT city_name, ROUND(AVG(CASE WHEN foggy_hours >= 3 THEN pm25_avg END), 1) AS foggy_days,
