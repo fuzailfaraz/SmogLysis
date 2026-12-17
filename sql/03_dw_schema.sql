@@ -130,7 +130,8 @@ INSERT IGNORE INTO dim_city (city_name, province, latitude, longitude, is_core_c
  ('Islamabad','Islamabad Capital Territory',33.68,73.05,1,'Twin Cities'), ('Rawalpindi','Punjab',33.60,73.04,1,'Twin Cities'),
  ('Lahore','Punjab',31.52,74.36,1,NULL), ('Faisalabad','Punjab',31.45,73.14,1,NULL),
  ('Karachi','Sindh',24.86,67.00,1,NULL), ('Peshawar','Khyber Pakhtunkhwa',34.02,71.52,1,NULL),
- ('Multan','Punjab',30.18,71.42,0,NULL), ('Gujranwala','Punjab',32.19,74.19,0,NULL), ('Quetta','Balochistan',30.18,66.98,0,NULL);
+ ('Multan','Punjab',30.18,71.42,0,NULL), ('Gujranwala','Punjab',32.19,74.19,0,NULL),
+ ('Quetta','Balochistan',30.18,66.98,0,NULL), ('Hyderabad','Sindh',25.40,68.37,0,NULL);
 
 -- Verified against Pakistan NEQS S.R.O. 1062(I)/2010 and WHO 2021 AQGs (see docs/STANDARDS.md).
 INSERT IGNORE INTO dim_pollutant (pollutant_code, pollutant_name, unit, neqs_24h, who_24h, neqs_annual, who_annual) VALUES

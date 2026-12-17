@@ -55,3 +55,12 @@ All deviations, bug fixes, and schema/pipeline adjustments are logged here with 
     - *Reason:* `TO_DAYS(full_date) - ROW_NUMBER()` in `vw_smog_episodes` subtracted `BIGINT UNSIGNED` and risked out-of-range errors; wrapped `ROW_NUMBER()` in `CAST(... AS SIGNED)`. Exposed `d.is_muharram` in `vw_pm25_daily` and added `'Muharram'` to `vw_event_effect` (excluding `is_muharram` from the non-event baseline).
 14. **Preserved `Reference` vs `Low-cost` separation, guarded `STDDEV_POP` division by zero, fixed gap-aware `LAG` in C3, and cast `d.year` in `WITH ROLLUP` (`sql/08_olap_operations.sql`):**
     - *Reason:* Queries `8.1` (Lahore roll-up), `8.2` (drill-down), and `8.3` (Lahore month×year slice) previously mixed `Reference` and `Low-cost` readings; filtered `station_type = 'Reference'` in `8.1` Lahore roll-up and grouped by `station_type` in `8.2` and `8.3`. Wrapped `STDDEV_POP(...)` denominators in `NULLIF(..., 0)` in `8.6`, enforced `DATEDIFF(full_date, prev_date) = 1` in `8.9` C3, and used `CAST(d.year AS CHAR)` in `8.1` `WITH ROLLUP`.
+
+---
+
+## Phase A — Satellite Ingestion & Station `zone_type` Enrichment
+
+15. **Archived `pk_city_monthly_final.csv` and ingested 20-year satellite data (`extract.py`, `sql/03_dw_schema.sql`, `sql/09_tests.sql`):**
+    - *Reason:* Copied `pk_city_monthly_final.csv` to `data/raw/satellite/` (preserving root original), added `sat` flattening in `extract.py` (`month` `YYYY-MM-DD` -> `year`, `month`), added `Hyderabad` (`Sindh`, `is_core_city = 0`) to `dim_city` (`10` cities total) per user approval, and loaded `1,920` rows into `stg_satellite` -> `fact_satellite_monthly` (`2005`–`2024`, `8` cities). Updated `09_tests.sql` (`dim_city_count_10`) and documented `no2` as `molecules/cm²`.
+16. **Added deterministic, idempotent `zone_type` classification (`sql/04_integration_dims.sql`):**
+    - *Reason:* Populated `dim_station.zone_type` (`Residential`: 152, `Unknown`: 109, `Peri-Urban`: 29, `Industrial`: 22, `Traffic`: 19, `Reference/Embassy`: 5) using station metadata regexes and `> 12 km` city-center distance without altering the 40 km `city_key` mapping.

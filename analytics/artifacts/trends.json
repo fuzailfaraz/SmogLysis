@@ -1,0 +1,211 @@
+{
+  "satellite_annual_2005_2024": [
+    {
+      "city_name": "Faisalabad",
+      "years": "2005-2024",
+      "pm25_annual_slope_ugm3_per_yr": 0.173,
+      "pm25_p_value": 0.4173,
+      "pm25_trend": "no trend",
+      "aod_annual_slope_per_yr": 0.0007,
+      "aod_p_value": 0.82034,
+      "no2_1e15_slope_per_yr": 0.0431,
+      "no2_p_value": 0.0478
+    },
+    {
+      "city_name": "Hyderabad",
+      "years": "2005-2024",
+      "pm25_annual_slope_ugm3_per_yr": 0.0857,
+      "pm25_p_value": 0.67319,
+      "pm25_trend": "no trend",
+      "aod_annual_slope_per_yr": 0.0002,
+      "aod_p_value": 0.92246,
+      "no2_1e15_slope_per_yr": 0.0078,
+      "no2_p_value": 0.07435
+    },
+    {
+      "city_name": "Islamabad",
+      "years": "2005-2024",
+      "pm25_annual_slope_ugm3_per_yr": 0.3209,
+      "pm25_p_value": 0.00388,
+      "pm25_trend": "increasing",
+      "aod_annual_slope_per_yr": 0.0015,
+      "aod_p_value": 0.02972,
+      "no2_1e15_slope_per_yr": 0.0484,
+      "no2_p_value": 0.00708
+    },
+    {
+      "city_name": "Karachi",
+      "years": "2005-2024",
+      "pm25_annual_slope_ugm3_per_yr": 0.1722,
+      "pm25_p_value": 0.22997,
+      "pm25_trend": "no trend",
+      "aod_annual_slope_per_yr": 0.0006,
+      "aod_p_value": 0.87113,
+      "no2_1e15_slope_per_yr": 0.025,
+      "no2_p_value": 0.14429
+    },
+    {
+      "city_name": "Lahore",
+      "years": "2005-2024",
+      "pm25_annual_slope_ugm3_per_yr": 0.3293,
+      "pm25_p_value": 0.16298,
+      "pm25_trend": "no trend",
+      "aod_annual_slope_per_yr": 0.001,
+      "aod_p_value": 0.4173,
+      "no2_1e15_slope_per_yr": 0.0268,
+      "no2_p_value": 0.58125
+    },
+    {
+      "city_name": "Multan",
+      "years": "2005-2024",
+      "pm25_annual_slope_ugm3_per_yr": 0.2908,
+      "pm25_p_value": 0.22997,
+      "pm25_trend": "no trend",
+      "aod_annual_slope_per_yr": 0.0,
+      "aod_p_value": 0.97412,
+      "no2_1e15_slope_per_yr": -0.0179,
+      "no2_p_value": 0.08551
+    },
+    {
+      "city_name": "Peshawar",
+      "years": "2005-2024",
+      "pm25_annual_slope_ugm3_per_yr": 0.218,
+      "pm25_p_value": 0.01496,
+      "pm25_trend": "increasing",
+      "aod_annual_slope_per_yr": 0.0008,
+      "aod_p_value": 0.4173,
+      "no2_1e15_slope_per_yr": 0.0477,
+      "no2_p_value": 3e-05
+    },
+    {
+      "city_name": "Quetta",
+      "years": "2005-2024",
+      "pm25_annual_slope_ugm3_per_yr": 0.021,
+      "pm25_p_value": 0.77029,
+      "pm25_trend": "no trend",
+      "aod_annual_slope_per_yr": -0.0014,
+      "aod_p_value": 0.02972,
+      "no2_1e15_slope_per_yr": 0.0055,
+      "no2_p_value": 0.00011
+    }
+  ],
+  "ground_monthly_2021_2026": [
+    {
+      "city_name": "Faisalabad",
+      "station_type": "Low-cost",
+      "n_months": 18,
+      "span": "2025-06..2026-11",
+      "monthly_slope_ugm3_per_mo": -1.2964,
+      "p_value": 0.25582,
+      "trend": "no trend"
+    },
+    {
+      "city_name": "Gujranwala",
+      "station_type": "Low-cost",
+      "n_months": 18,
+      "span": "2025-06..2026-11",
+      "monthly_slope_ugm3_per_mo": 0.0303,
+      "p_value": 1.0,
+      "trend": "no trend"
+    },
+    {
+      "city_name": "Islamabad",
+      "station_type": "Low-cost",
+      "n_months": 19,
+      "span": "2025-05..2026-11",
+      "monthly_slope_ugm3_per_mo": 0.3314,
+      "p_value": 0.67461,
+      "trend": "no trend"
+    },
+    {
+      "city_name": "Islamabad",
+      "station_type": "Reference",
+      "n_months": 55,
+      "span": "2021-01..2026-02",
+      "monthly_slope_ugm3_per_mo": 0.1581,
+      "p_value": 0.3235,
+      "trend": "no trend"
+    },
+    {
+      "city_name": "Karachi",
+      "station_type": "Low-cost",
+      "n_months": 24,
+      "span": "2023-11..2026-11",
+      "monthly_slope_ugm3_per_mo": -0.1174,
+      "p_value": 0.60244,
+      "trend": "no trend"
+    },
+    {
+      "city_name": "Karachi",
+      "station_type": "Reference",
+      "n_months": 44,
+      "span": "2021-01..2025-03",
+      "monthly_slope_ugm3_per_mo": -0.1154,
+      "p_value": 0.69324,
+      "trend": "no trend"
+    },
+    {
+      "city_name": "Lahore",
+      "station_type": "Low-cost",
+      "n_months": 37,
+      "span": "2023-11..2026-11",
+      "monthly_slope_ugm3_per_mo": -0.1818,
+      "p_value": 0.50476,
+      "trend": "no trend"
+    },
+    {
+      "city_name": "Lahore",
+      "station_type": "Reference",
+      "n_months": 42,
+      "span": "2021-01..2025-02",
+      "monthly_slope_ugm3_per_mo": 0.6563,
+      "p_value": 0.36264,
+      "trend": "no trend"
+    },
+    {
+      "city_name": "Multan",
+      "station_type": "Low-cost",
+      "n_months": 18,
+      "span": "2025-06..2026-11",
+      "monthly_slope_ugm3_per_mo": 0.4138,
+      "p_value": 0.70485,
+      "trend": "no trend"
+    },
+    {
+      "city_name": "Peshawar",
+      "station_type": "Low-cost",
+      "n_months": 18,
+      "span": "2025-06..2026-11",
+      "monthly_slope_ugm3_per_mo": -0.7283,
+      "p_value": 0.64945,
+      "trend": "no trend"
+    },
+    {
+      "city_name": "Peshawar",
+      "station_type": "Reference",
+      "n_months": 47,
+      "span": "2021-01..2025-03",
+      "monthly_slope_ugm3_per_mo": -0.373,
+      "p_value": 0.2479,
+      "trend": "no trend"
+    },
+    {
+      "city_name": "Quetta",
+      "station_type": "Low-cost",
+      "n_months": 18,
+      "span": "2025-06..2026-11",
+      "monthly_slope_ugm3_per_mo": 0.3579,
+      "p_value": 0.49537,
+      "trend": "no trend"
+    },
+    {
+      "city_name": "Rawalpindi",
+      "station_type": "Low-cost",
+      "n_months": 19,
+      "span": "2025-05..2026-11",
+      "monthly_slope_ugm3_per_mo": 0.3983,
+      "p_value": 0.72645,
+      "trend": "no trend"
+    }
+  ]
+}

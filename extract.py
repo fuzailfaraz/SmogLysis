@@ -496,12 +496,20 @@ def csv_calendar_and_satellite():
         cal.write_text("event_name,event_type,start_date,end_date,source_link\n", encoding="utf-8")
         print("created EMPTY template", cal, "- fill it by hand (one row per event, with a source link)")
     sat = CSV / "satellite_monthly.csv"
-    if SAT_COLMAP and SAT_CSV.exists():
-        s = pd.read_csv(SAT_CSV).rename(columns=SAT_COLMAP)
+    if SAT_CSV.exists():
+        s = pd.read_csv(SAT_CSV)
+        if SAT_COLMAP:
+            s = s.rename(columns=SAT_COLMAP)
+        if "year" not in s.columns and "month" in s.columns:
+            dt_m = pd.to_datetime(s["month"])
+            s["year"] = dt_m.dt.year
+            s["month"] = dt_m.dt.month
+        if "pollution_index" not in s.columns:
+            s["pollution_index"] = pd.NA
         write(s[["city", "year", "month", "pm25", "aod", "no2", "rain_mm", "pollution_index"]], "satellite_monthly.csv")
     elif not sat.exists():
         sat.write_text("city,year,month,pm25,aod,no2,rain_mm,pollution_index\n", encoding="utf-8")
-        print("satellite: empty template written (set SAT_COLMAP + place the TrendDetector CSV to fill it)")
+        print("satellite: empty template written (place pk_city_monthly_final.csv under data/raw/satellite/ to fill it)")
 
 
 if __name__ == "__main__":
@@ -514,4 +522,6 @@ if __name__ == "__main__":
         csv_openaq()
         csv_weather()
         csv_fire()
+        csv_calendar_and_satellite()
+    elif step == "sat":
         csv_calendar_and_satellite()

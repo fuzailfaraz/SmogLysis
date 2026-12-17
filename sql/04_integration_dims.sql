@@ -21,6 +21,19 @@ ON DUPLICATE KEY UPDATE station_name = VALUES(station_name), station_type = VALU
   latitude = VALUES(latitude), longitude = VALUES(longitude), city_key = VALUES(city_key),
   first_reading_date = LEAST(first_reading_date, VALUES(first_reading_date));
 
+-- 4.1b Deterministic, idempotent zone_type classification from station metadata & distance to city center
+UPDATE air_dw.dim_station st
+JOIN air_dw.dim_city c ON c.city_key = st.city_key
+SET st.zone_type = CASE
+  WHEN st.station_type = 'Reference'
+    OR st.station_name REGEXP 'Diplomatic|Embassy|Consulate' THEN 'Reference/Embassy'
+  WHEN st.station_name REGEXP 'Cement|Industrial|Mill|Factory|Foundry|Kiln|Power|Estate|S\\.I\\.T\\.E|SITE|Korangi|Sundar|Hattar|Chakdara|WASA|Wasa' THEN 'Industrial'
+  WHEN st.station_name REGEXP 'Road|Chowk|Highway|Motorway|GT Road|Ring Road|Station|Terminal|Chungi|Crossing|Interchange|Expressway|Mall Road|Canal|Bund' THEN 'Traffic'
+  WHEN st.station_name REGEXP 'Society|Town|DHA|Bahria|Scheme|Colony|Sector|Phase|Gulberg|Model|Garden|Cantt|Cantonment|Enclave|House|Home|Residen|Park|University|College|School|Hospital|Secretariat|Office|Authority|Department|Complex|Club' THEN 'Residential'
+  WHEN ST_Distance_Sphere(POINT(st.longitude, st.latitude), POINT(c.longitude, c.latitude)) / 1000 > 12 THEN 'Peri-Urban'
+  ELSE 'Unknown'
+END;
+
 -- Check: stations per city and type (this is your COVERAGE evidence for the report)
 SELECT c.city_name, st.station_type, COUNT(*) AS stations
 FROM air_dw.dim_station st JOIN air_dw.dim_city c USING (city_key) GROUP BY c.city_name, st.station_type ORDER BY 1, 2;

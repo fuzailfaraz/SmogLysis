@@ -116,7 +116,7 @@ FROM (
   UNION ALL
   SELECT 23, 'dim_time_count_24', ABS((SELECT COUNT(*) FROM dim_time) - 24)
   UNION ALL
-  SELECT 24, 'dim_city_count_9', ABS((SELECT COUNT(*) FROM dim_city) - 9)
+  SELECT 24, 'dim_city_count_10', ABS((SELECT COUNT(*) FROM dim_city) - 10)
   UNION ALL
   SELECT 25, 'dim_pollutant_count_6', ABS((SELECT COUNT(*) FROM dim_pollutant) - 6)
   UNION ALL

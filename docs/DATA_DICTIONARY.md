@@ -29,14 +29,14 @@
 | `hour_label` | `char(5)` | — | `'00:00'`–`'23:00'` |
 | `day_part` | `varchar(15)` | — | `Morning rush` (6–9), `Daytime` (10–16), `Evening` (17–21), `Late night` (22–5) |
 
-#### `dim_city` (`9` rows)
+#### `dim_city` (`10` rows)
 | Column | Type | Key | Source / Transformation Rule |
 | :--- | :--- | :---: | :--- |
 | `city_key` | `int` | PK | Surrogate `AUTO_INCREMENT` |
-| `city_name` | `varchar(40)` | UK | `Islamabad`, `Rawalpindi`, `Lahore`, `Faisalabad`, `Karachi`, `Peshawar`, `Multan`, `Gujranwala`, `Quetta` |
+| `city_name` | `varchar(40)` | UK | `Islamabad`, `Rawalpindi`, `Lahore`, `Faisalabad`, `Karachi`, `Peshawar`, `Multan`, `Gujranwala`, `Quetta`, `Hyderabad` |
 | `province` | `varchar(40)` | — | Province / ICT |
 | `latitude`, `longitude` | `double` | — | City centroid coordinates |
-| `is_core_city` | `tinyint(1)` | — | `1` for 6 core cities; `0` for Multan, Gujranwala, Quetta |
+| `is_core_city` | `tinyint(1)` | — | `1` for 6 core cities; `0` for Multan, Gujranwala, Quetta, Hyderabad |
 | `twin_city_group` | `varchar(20)` | — | `'Twin Cities'` for Islamabad & Rawalpindi; else `NULL` |
 
 #### `dim_station` (`336` rows)
@@ -48,7 +48,7 @@
 | `city_key` | `int` | FK | Nearest `dim_city` within `40 km` (`ST_Distance_Sphere`) |
 | `data_source` | `varchar(100)` | UK | OpenAQ `provider` |
 | `station_type` | `enum('Reference','Low-cost')` | — | `'Reference'` if `is_monitor=1` or `%AirNow%`/`%StateAir%`; else `'Low-cost'` |
-| `zone_type` | `varchar(30)` | — | Default `'Unknown'` (preserved across Type 1 upserts) |
+| `zone_type` | `varchar(30)` | — | Deterministic rule (`Reference/Embassy`, `Industrial`, `Traffic`, `Residential`, `Peri-Urban`, fallback `Unknown`) |
 | `latitude`, `longitude` | `double` | — | Station coordinates |
 | `first_reading_date` | `date` | — | `LEAST(existing, MIN(ts_utc + 5h))` |
 
@@ -94,8 +94,8 @@
 #### `fact_fire_daily` (`3,886` rows)
 - PK: `(region_key, date_key)`. Measures: `hotspot_count` (`int`), `avg_frp` (`double`), `high_confidence_count` (`int`).
 
-#### `fact_satellite_monthly` (`0` rows)
-- PK: `(city_key, year, month)`, FK `date_key` -> `dim_date`. Measures: `pm25`, `aod`, `no2`, `rain_mm`, `pollution_index`, `source_label`.
+#### `fact_satellite_monthly` (`1,920` rows; `2005-01`–`2024-12` across 8 cities)
+- PK: `(city_key, year, month)`, FK `date_key` -> `dim_date`. Measures: `pm25` (`µg/m³`), `aod` (unitless Aerosol Optical Depth), `no2` (**tropospheric/total column density in `molecules/cm²`, NOT `µg/m³`**), `rain_mm` (`mm`), `pollution_index` (`NULL` in `pk_city_monthly_final.csv`), `source_label`.
 
 ---
 
@@ -107,7 +107,7 @@
 | `stg_weather` | 466,560 | Raw Open-Meteo ERA5 hourly CSV (`city_name`, `ts_local`, `temperature_2m`, `relative_humidity_2m`, `dew_point_2m`, `precipitation`, `pressure_msl`, `wind_speed_10m`, `wind_direction_10m`, `cloud_cover`) |
 | `stg_fire` | 628,198 | Raw NASA FIRMS VIIRS hotspots (`latitude`, `longitude`, `bright_ti4`, `acq_date`, `acq_time`, `satellite`, `confidence`, `frp`, `daynight`) |
 | `stg_calendar` | 79 | Verified Pakistan holidays, Ramadan/Eid/Muharram, and smog closures (`event_name`, `event_type`, `start_date`, `end_date`, `source_link`) |
-| `stg_satellite` | 0 | Optional TrendDetector monthly satellite CSV landing |
+| `stg_satellite` | 1,920 | 20-year monthly satellite CSV landing (`pk_city_monthly_final.csv`) |
 | `air_dedup` | 1,832,222 | PKT-converted, deduplicated OpenAQ series |
 | `air_flagged` | 1,832,222 | Tagged with `reject_reason` |
 | `dq_rejects` | 27,708 | Rejected rows (`27,132` `negative_or_extreme`, `576` `stuck_sensor_12h`) |

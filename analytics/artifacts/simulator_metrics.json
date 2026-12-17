@@ -1,0 +1,65 @@
+{
+  "Faisalabad": {
+    "n_days": 524,
+    "cv_folds": 5,
+    "cv_r2": 0.7736,
+    "cv_mae_ugm3": 25.88,
+    "mean_pm25": 107.2
+  },
+  "Gujranwala": {
+    "n_days": 534,
+    "cv_folds": 5,
+    "cv_r2": 0.8553,
+    "cv_mae_ugm3": 19.73,
+    "mean_pm25": 98.2
+  },
+  "Islamabad": {
+    "n_days": 1605,
+    "cv_folds": 5,
+    "cv_r2": 0.7293,
+    "cv_mae_ugm3": 13.3,
+    "mean_pm25": 55.7
+  },
+  "Karachi": {
+    "n_days": 1472,
+    "cv_folds": 5,
+    "cv_r2": 0.7284,
+    "cv_mae_ugm3": 10.89,
+    "mean_pm25": 46.7
+  },
+  "Lahore": {
+    "n_days": 1668,
+    "cv_folds": 5,
+    "cv_r2": 0.7941,
+    "cv_mae_ugm3": 28.0,
+    "mean_pm25": 117.6
+  },
+  "Multan": {
+    "n_days": 531,
+    "cv_folds": 5,
+    "cv_r2": 0.8279,
+    "cv_mae_ugm3": 21.05,
+    "mean_pm25": 95.0
+  },
+  "Peshawar": {
+    "n_days": 1567,
+    "cv_folds": 5,
+    "cv_r2": 0.6775,
+    "cv_mae_ugm3": 24.57,
+    "mean_pm25": 87.4
+  },
+  "Quetta": {
+    "n_days": 531,
+    "cv_folds": 5,
+    "cv_r2": 0.5438,
+    "cv_mae_ugm3": 8.79,
+    "mean_pm25": 34.9
+  },
+  "Rawalpindi": {
+    "n_days": 547,
+    "cv_folds": 5,
+    "cv_r2": 0.8528,
+    "cv_mae_ugm3": 12.19,
+    "mean_pm25": 60.3
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "note": "Model-estimated calibration trained on overlapping complete city-days (>=18h). Cities without Reference overlap use the pooled model as a flagged fallback.",
+  "pooled": {
+    "n_overlap_days": 663,
+    "first_overlap": "2023-11-29",
+    "last_overlap": "2026-02-16",
+    "slope": 1.3535,
+    "intercept": -0.146,
+    "r2": 0.8804,
+    "rmse_calibrated": 35.61,
+    "rmse_raw": 53.77,
+    "mean_bias_raw": -31.4,
+    "scope": "Pooled (Lahore + Islamabad + Karachi)",
+    "is_pooled_fallback": true
+  },
+  "per_city": {
+    "Islamabad": {
+      "n_overlap_days": 230,
+      "first_overlap": "2025-06-05",
+      "last_overlap": "2026-02-16",
+      "slope": 1.1091,
+      "intercept": -3.2671,
+      "r2": 0.8802,
+      "rmse_calibrated": 13.7,
+      "rmse_raw": 14.49,
+      "mean_bias_raw": -2.99,
+      "scope": "Islamabad",
+      "is_pooled_fallback": false
+    },
+    "Karachi": {
+      "n_overlap_days": 85,
+      "first_overlap": "2023-12-02",
+      "last_overlap": "2024-11-05",
+      "slope": 0.4867,
+      "intercept": 66.6658,
+      "r2": 0.1028,
+      "rmse_calibrated": 31.37,
+      "rmse_raw": 58.39,
+      "mean_bias_raw": -47.96,
+      "scope": "Karachi",
+      "is_pooled_fallback": false
+    },
+    "Lahore": {
+      "n_overlap_days": 348,
+      "first_overlap": "2023-11-29",
+      "last_overlap": "2025-02-17",
+      "slope": 1.398,
+      "intercept": -2.9052,
+      "r2": 0.8984,
+      "rmse_calibrated": 37.46,
+      "rmse_raw": 67.35,
+      "mean_bias_raw": -46.13,
+      "scope": "Lahore",
+      "is_pooled_fallback": false
+    }
+  }
+}

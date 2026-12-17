@@ -11,8 +11,9 @@
 4. **Missing Pollutants (`NO2`, `SO2`, `CO`, `O3`) & Thin `PM10`:**
    - OpenAQ has **0 rows** for `no2`, `so2`, `co`, and `o3` within 40 km of the 9 target cities.
    - `pm10` has only `5,867` raw rows across 5 Low-cost stations in Karachi and Lahore (`Nov 2023`–`Nov 2024`).
-5. **Empty Satellite Table (`fact_satellite_monthly = 0`):**
-   - No TrendDetector `satellite_monthly.csv` was provided, so `fact_satellite_monthly` remains empty (`0` rows).
+5. **Satellite Monthly Coverage & Units (`fact_satellite_monthly = 1,920` rows):**
+   - Covers `2005-01`–`2024-12` (`240` months each) for `8` cities (`Lahore`, `Karachi`, `Islamabad`, `Peshawar`, `Faisalabad`, `Multan`, `Quetta`, and `Hyderabad` added with `is_core_city = 0`); `Rawalpindi` and `Gujranwala` have `0` satellite rows, and `Hyderabad` has `0` OpenAQ ground rows.
+   - `fact_satellite_monthly.no2` is **satellite column density in `molecules/cm²`** (order `10^15`), **not** surface `µg/m³`—never compare it directly against NEQS/WHO `µg/m³` thresholds. `pollution_index` is `NULL`.
 6. **NASA FIRMS Date Cutoff & Approximate Bounding Boxes:**
    - `VIIRS_SNPP_SP` ends `2026-08-31` and `VIIRS_SNPP_NRT` ends `2026-11-02`; `2026-11-03`–`2026-11-30` is left empty rather than mixing `VIIRS_NOAA20_NRT`.
    - `dim_fire_region` uses rectangular lat/lon boxes (`Punjab_PK` `lon < 74.6`, `Punjab_Haryana_IN` `lon >= 74.6`) rather than administrative shapefiles; `1` hotspot sits directly on `lon = 74.6` and is assigned to `Punjab_Haryana_IN`.
