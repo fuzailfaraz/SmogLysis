@@ -90,6 +90,7 @@ def get_overview(mode: Literal["reference", "lowcost", "calibrated"] = "referenc
             b["neqs_days"] += int(val > 35.0)
             b["unhealthy_days"] += int(epa["is_unhealthy_or_worse"])
             b["calibrated_days"] += int(is_cal)
+            b["is_pooled_fallback"] = b["is_pooled_fallback"] or is_fallback
         cities = sorted([
             {
                 "city_name": c["city_name"], "province": c["province"], "is_core_city": c["is_core_city"],
@@ -128,13 +129,64 @@ def get_overview(mode: Literal["reference", "lowcost", "calibrated"] = "referenc
     """))[0]
     episodes = _clean_rows(query_rows("SELECT * FROM vw_longest_episode ORDER BY days DESC LIMIT 5"))
 
+    cal_details = cal if mode == "calibrated" else None
     return {
         "mode": mode,
         "is_model_estimate": mode == "calibrated",
         "calibration_summary": cal["pooled"] if mode == "calibrated" else None,
+        "calibration_details": cal_details,
         "totals": totals,
         "cities": cities,
         "top_episodes": episodes,
+    }
+
+
+@app.get("/api/meta")
+def get_meta():
+    cal = calibration.load_calibration()
+    models, sim_metrics = simulator.load_models()
+    cities = _clean_rows(query_rows("""
+        SELECT c.city_key, c.city_name, c.province, c.latitude, c.longitude, c.is_core_city,
+               EXISTS(SELECT 1 FROM fact_air_quality_daily f WHERE f.city_key = c.city_key AND f.is_complete = 1) AS has_ground_data,
+               EXISTS(SELECT 1 FROM fact_air_quality_daily f WHERE f.city_key = c.city_key AND f.is_complete = 1 AND f.station_type = 'Reference') AS has_reference,
+               EXISTS(SELECT 1 FROM fact_satellite_monthly s WHERE s.city_key = c.city_key) AS has_satellite
+        FROM dim_city c
+        ORDER BY c.is_core_city DESC, c.city_name
+    """))
+    for c in cities:
+        name = c["city_name"]
+        c["has_ground_data"] = bool(c["has_ground_data"])
+        c["has_reference"] = bool(c["has_reference"])
+        c["has_satellite"] = bool(c["has_satellite"])
+        c["simulator_available"] = name in models
+        c["simulator_metrics"] = sim_metrics.get(name)
+        c["simulator_defaults"] = models[name]["smog_season_defaults"] if name in models else None
+
+    bounds = _clean_rows(query_rows("""
+        SELECT
+          (SELECT MIN(d.full_date) FROM fact_air_quality_daily f JOIN dim_date d USING (date_key) WHERE f.is_complete = 1) AS ground_min,
+          (SELECT MAX(d.full_date) FROM fact_air_quality_daily f JOIN dim_date d USING (date_key) WHERE f.is_complete = 1) AS ground_max,
+          (SELECT MIN(d.full_date) FROM fact_weather_hourly f JOIN dim_date d USING (date_key)) AS weather_min,
+          (SELECT MAX(d.full_date) FROM fact_weather_hourly f JOIN dim_date d USING (date_key)) AS weather_max,
+          (SELECT MIN(d.full_date) FROM fact_fire_daily f JOIN dim_date d USING (date_key)) AS fire_min,
+          (SELECT MAX(d.full_date) FROM fact_fire_daily f JOIN dim_date d USING (date_key)) AS fire_max,
+          (SELECT MIN(CONCAT(year, '-', LPAD(month, 2, '0'), '-01')) FROM fact_satellite_monthly) AS satellite_min,
+          (SELECT MAX(CONCAT(year, '-', LPAD(month, 2, '0'), '-01')) FROM fact_satellite_monthly) AS satellite_max
+    """))[0]
+    years = [int(r["yr"]) for r in query_rows("""
+        SELECT DISTINCT d.year AS yr
+        FROM fact_air_quality_daily f
+        JOIN dim_date d USING (date_key)
+        WHERE f.is_complete = 1
+        ORDER BY d.year
+    """)]
+    categories = _clean_rows(query_rows("SELECT * FROM dim_aqi_category ORDER BY category_key"))
+    return {
+        "cities": cities,
+        "date_bounds": bounds,
+        "available_years": years,
+        "calibration": cal,
+        "epa_categories": categories,
     }
 
 
@@ -154,17 +206,18 @@ def get_map(
                MAX(CASE WHEN f.station_type = 'Reference' THEN ROUND(f.avg_conc, 1) END) AS ref_pm25,
                MAX(CASE WHEN f.station_type = 'Low-cost' THEN ROUND(f.avg_conc, 1) END) AS lc_pm25
         FROM dim_city c
+        LEFT JOIN dim_pollutant p ON p.pollutant_code = 'pm25'
         LEFT JOIN fact_weather_hourly w
           ON w.city_key = c.city_key AND w.date_key = %s AND w.hour_key = %s
         LEFT JOIN fact_air_quality_daily f
-          ON f.city_key = c.city_key AND f.date_key = %s AND f.is_complete = 1
-        LEFT JOIN dim_pollutant p ON p.pollutant_key = f.pollutant_key AND p.pollutant_code = 'pm25'
+          ON f.city_key = c.city_key AND f.pollutant_key = p.pollutant_key AND f.date_key = %s AND f.is_complete = 1
         GROUP BY c.city_key, c.city_name, c.province, c.latitude, c.longitude, c.is_core_city,
                  w.temperature, w.humidity, w.wind_speed, w.wind_direction, w.rain_mm, w.is_foggy, w.is_inversion_proxy
         ORDER BY c.city_key
     """, (date_key, hour, date_key)))
 
     for c in cities:
+        c["calibration_fallback"] = False
         if mode == "reference":
             c["display_pm25"] = c["ref_pm25"]
         elif mode == "lowcost":
@@ -173,9 +226,20 @@ def get_map(
             if c["ref_pm25"] is not None:
                 c["display_pm25"] = c["ref_pm25"]
             elif c["lc_pm25"] is not None:
-                c["display_pm25"], _ = calibration.apply_calibration(c["city_name"], float(c["lc_pm25"]), cal)
+                c["display_pm25"], c["calibration_fallback"] = calibration.apply_calibration(
+                    c["city_name"], float(c["lc_pm25"]), cal
+                )
             else:
                 c["display_pm25"] = None
+        if c["display_pm25"] is not None:
+            epa = pm25_to_epa2024_aqi(float(c["display_pm25"]))
+            c["display_aqi"] = epa["aqi"]
+            c["category_name"] = epa["category_name"]
+            c["is_unhealthy_or_worse"] = epa["is_unhealthy_or_worse"]
+        else:
+            c["display_aqi"] = None
+            c["category_name"] = None
+            c["is_unhealthy_or_worse"] = None
 
     stations = _clean_rows(query_rows("""
         SELECT st.station_key, st.station_name, c.city_name, st.station_type, st.zone_type,
@@ -194,7 +258,12 @@ def get_map(
     if mode == "calibrated":
         for s in stations:
             if s["station_type"] == "Low-cost" and s["hour_pm25"] is not None:
-                s["calibrated_pm25"], _ = calibration.apply_calibration(s["city_name"], float(s["hour_pm25"]), cal)
+                cal_val, cal_fb = calibration.apply_calibration(s["city_name"], float(s["hour_pm25"]), cal)
+                cal_epa = pm25_to_epa2024_aqi(cal_val)
+                s["calibrated_pm25"] = cal_val
+                s["calibration_fallback"] = cal_fb
+                s["calibrated_aqi"] = cal_epa["aqi"]
+                s["calibrated_category"] = cal_epa["category_name"]
 
     fires = _clean_rows(query_rows("""
         SELECT r.region_name, r.country, r.min_lat, r.max_lat, r.min_lon, r.max_lon,
@@ -241,10 +310,21 @@ def get_trends(city: str = Query(default="Lahore")):
     episode_replay = _clean_rows(query_rows("""
         SELECT w.full_date, ROUND(w.pm25_avg, 1) AS pm25_avg, ROUND(w.avg_temp, 1) AS avg_temp,
                ROUND(w.avg_wind, 1) AS avg_wind, ROUND(w.rain_mm, 1) AS rain_mm,
-               w.foggy_hours, w.inversion_hours, COALESCE(ff.hotspot_count, 0) AS punjab_pk_fires
+               w.foggy_hours, w.inversion_hours,
+               COALESCE(fpk.hotspot_count, 0) AS punjab_pk_fires,
+               COALESCE(fin.hotspot_count, 0) AS punjab_in_fires
         FROM vw_weather_air_daily w
         JOIN dim_date d ON d.full_date = w.full_date
-        LEFT JOIN fact_fire_daily ff ON ff.date_key = d.date_key AND ff.region_key = 1
+        LEFT JOIN (
+            SELECT ff.date_key, ff.hotspot_count
+            FROM fact_fire_daily ff
+            JOIN dim_fire_region r ON r.region_key = ff.region_key AND r.region_name = 'Punjab_PK'
+        ) fpk ON fpk.date_key = d.date_key
+        LEFT JOIN (
+            SELECT ff.date_key, ff.hotspot_count
+            FROM fact_fire_daily ff
+            JOIN dim_fire_region r ON r.region_key = ff.region_key AND r.region_name = 'Punjab_Haryana_IN'
+        ) fin ON fin.date_key = d.date_key
         WHERE w.city_name = 'Lahore' AND w.full_date BETWEEN '2024-10-07' AND '2025-02-19'
         ORDER BY w.full_date
     """))
@@ -335,12 +415,26 @@ def get_olap(
         """, (station_type, year, year)))
         level = "province"
 
-    events = _clean_rows(query_rows("""
-        SELECT city_name, event_type, season, pm25_event, pm25_baseline, pct_change
-        FROM vw_event_effect
-        WHERE (%s IS NULL OR city_name = %s)
-        ORDER BY ABS(pct_change) DESC LIMIT 40
-    """, (city, city)))
+    if city:
+        events = _clean_rows(query_rows("""
+            SELECT city_name, event_type, season, pm25_event, pm25_baseline, pct_change
+            FROM vw_event_effect
+            WHERE city_name = %s
+            ORDER BY ABS(pct_change) DESC LIMIT 40
+        """, (city,)))
+    elif province:
+        events = _clean_rows(query_rows("""
+            SELECT e.city_name, e.event_type, e.season, e.pm25_event, e.pm25_baseline, e.pct_change
+            FROM vw_event_effect e
+            JOIN dim_city c ON c.city_name = e.city_name AND c.province = %s
+            ORDER BY ABS(e.pct_change) DESC LIMIT 40
+        """, (province,)))
+    else:
+        events = _clean_rows(query_rows("""
+            SELECT city_name, event_type, season, pm25_event, pm25_baseline, pct_change
+            FROM vw_event_effect
+            ORDER BY ABS(pct_change) DESC LIMIT 40
+        """))
 
     return {"level": level, "rows": rows, "event_effects": events}
 

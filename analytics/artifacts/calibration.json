@@ -1,5 +1,6 @@
 {
-  "note": "Model-estimated calibration trained on overlapping complete city-days (>=18h). Cities without Reference overlap use the pooled model as a flagged fallback.",
+  "note": "Model-estimated OLS calibration trained on overlapping complete city-days (>=18h). Cities without Reference overlap or with R2 < 0.50 use the pooled model as a flagged fallback.",
+  "min_r2_threshold": 0.5,
   "pooled": {
     "n_overlap_days": 663,
     "first_overlap": "2023-11-29",
@@ -11,7 +12,8 @@
     "rmse_raw": 53.77,
     "mean_bias_raw": -31.4,
     "scope": "Pooled (Lahore + Islamabad + Karachi)",
-    "is_pooled_fallback": true
+    "is_pooled_fallback": true,
+    "usable_for_calibration": true
   },
   "per_city": {
     "Islamabad": {
@@ -25,7 +27,8 @@
       "rmse_raw": 14.49,
       "mean_bias_raw": -2.99,
       "scope": "Islamabad",
-      "is_pooled_fallback": false
+      "is_pooled_fallback": false,
+      "usable_for_calibration": true
     },
     "Karachi": {
       "n_overlap_days": 85,
@@ -38,7 +41,9 @@
       "rmse_raw": 58.39,
       "mean_bias_raw": -47.96,
       "scope": "Karachi",
-      "is_pooled_fallback": false
+      "is_pooled_fallback": true,
+      "usable_for_calibration": false,
+      "quality_warning": "Low overlap R2 (0.10 < 0.50); using pooled calibration fallback instead of city fit."
     },
     "Lahore": {
       "n_overlap_days": 348,
@@ -51,7 +56,8 @@
       "rmse_raw": 67.35,
       "mean_bias_raw": -46.13,
       "scope": "Lahore",
-      "is_pooled_fallback": false
+      "is_pooled_fallback": false,
+      "usable_for_calibration": true
     }
   }
 }

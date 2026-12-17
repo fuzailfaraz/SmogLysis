@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmogLysis — Pakistan Air-Quality Observatory & Policy Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">SL</div>
+      <div>
+        <h1>SmogLysis Observatory</h1>
+        <p class="subtitle" id="header-meta">Connecting to air_dw...</p>
+      </div>
+    </div>
+
+    <div class="lens-wrap">
+      <span class="lens-label">Sensor Tier Lens</span>
+      <div class="segmented" id="mode-switch" role="group" aria-label="Sensor Tier Lens">
+        <button class="seg-btn active" data-mode="reference">Reference Only</button>
+        <button class="seg-btn" data-mode="lowcost">Low-cost Raw</button>
+        <button class="seg-btn" data-mode="calibrated">Calibrated Estimate</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="cal-banner hidden" id="calibration-banner">
+    <span class="badge badge-model">MODEL ESTIMATE</span>
+    <span id="calibration-banner-text"></span>
+  </div>
+
+  <nav class="tab-bar" role="tablist">
+    <button class="tab-btn active" data-tab="geo">Geo &amp; Wind Lab</button>
+    <button class="tab-btn" data-tab="trends">20-Yr Time Machine</button>
+    <button class="tab-btn" data-tab="simulate">What-If Policy Simulator</button>
+    <button class="tab-btn" data-tab="olap">OLAP Cube Explorer</button>
+    <button class="tab-btn" data-tab="quality">Data Quality X-Ray</button>
+  </nav>
+
+  <main class="container">
+    <!-- OVERVIEW KPI STRIP -->
+    <section class="kpi-strip" id="overview-kpis">
+      <div class="kpi-card">
+        <span class="kpi-label">Cities &amp; Stations</span>
+        <strong class="kpi-val" id="kpi-coverage">--</strong>
+        <span class="kpi-sub" id="kpi-coverage-sub">--</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Warehouse Volume</span>
+        <strong class="kpi-val" id="kpi-volume">--</strong>
+        <span class="kpi-sub" id="kpi-volume-sub">Hourly + 20-yr satellite</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Most Polluted City (Mode)</span>
+        <strong class="kpi-val" id="kpi-top-city">--</strong>
+        <span class="kpi-sub" id="kpi-top-city-sub">--</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Longest Smog Episode</span>
+        <strong class="kpi-val" id="kpi-episode">--</strong>
+        <span class="kpi-sub" id="kpi-episode-sub">--</span>
+      </div>
+    </section>
+
+    <!-- TAB 1: GEO & WIND LAB -->
+    <section class="tab-panel active" id="tab-geo">
+      <div class="controls-card">
+        <div class="control-group">
+          <label for="map-date">Date (PKT)</label>
+          <input type="date" id="map-date" value="2024-11-15" min="2021-01-01" max="2026-11-30" />
+        </div>
+        <div class="control-group grow">
+          <label for="map-hour">Hour (PKT): <span class="mono" id="map-hour-label">08:00</span></label>
+          <input type="range" id="map-hour" min="0" max="23" value="8" />
+        </div>
+        <div class="control-group">
+          <label for="map-zone">Station Zone Filter</label>
+          <select id="map-zone">
+            <option value="ALL">All Zones (336)</option>
+            <option value="Reference/Embassy">Reference / Embassy</option>
+            <option value="Residential">Residential</option>
+            <option value="Industrial">Industrial</option>
+            <option value="Traffic">Traffic</option>
+            <option value="Peri-Urban">Peri-Urban</option>
+            <option value="Unknown">Unknown</option>
+          </select>
+        </div>
+        <div class="control-group btn-row">
+          <button class="btn btn-primary" id="btn-play-hours">&#9654; Play 24h</button>
+          <button class="btn btn-ghost" data-preset-date="2024-11-10" data-preset-hour="8">Nov 2024 Smog Peak</button>
+          <button class="btn btn-ghost" data-preset-date="2025-11-20" data-preset-hour="22">Nov 2025 Inversion</button>
+        </div>
+      </div>
+
+      <div class="grid-geo">
+        <div class="panel map-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Geo-Wind &amp; Cross-Border Fire Attribution</h2>
+              <p class="muted">Diamonds = Reference monitors; Circles = Low-cost sensors; Arrows = 10m wind direction &amp; speed; Boxes = VIIRS hotspots</p>
+            </div>
+            <div class="legend-pills">
+              <span class="pill good">0–50 Good</span>
+              <span class="pill mod">51–100 Mod</span>
+              <span class="pill usg">101–150 USG</span>
+              <span class="pill un">151–200 Unh</span>
+              <span class="pill vun">201–300 V.Unh</span>
+              <span class="pill haz">301+ Haz</span>
+            </div>
+          </div>
+          <div id="leaflet-map"></div>
+        </div>
+
+        <div class="side-stack">
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Regional Fire Boxes (<span id="fire-date-label">2024-11-15</span>)</h3>
+            </div>
+            <div id="fire-boxes-list" class="fire-list"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head">
+              <h3>City Ranking &amp; Exceedance (<span class="mono" id="rank-mode-label">Reference</span>)</h3>
+            </div>
+            <div id="city-rank-chart" class="chart-sm"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 20-YEAR TIME MACHINE -->
+    <section class="tab-panel" id="tab-trends">
+      <div class="controls-card">
+        <div class="control-group">
+          <label for="trends-city">Target City</label>
+          <select id="trends-city"></select>
+        </div>
+        <div class="mk-pills" id="mk-summary-badges"></div>
+      </div>
+
+      <div class="grid-2col">
+        <div class="panel span-2">
+          <div class="panel-head">
+            <div>
+              <h2>Dual-Era Air-Quality Timeline (2005–2024 Satellite vs 2021–2026 Ground)</h2>
+              <p class="muted">Combines NASA MERRA-2/OMI/GPM monthly estimates with OpenAQ Reference &amp; Low-cost monthly ground averages (kept separate).</p>
+            </div>
+          </div>
+          <div id="dual-era-chart" class="chart-lg"></div>
+        </div>
+
+        <div class="panel span-2">
+          <div class="panel-head">
+            <div>
+              <h2>Lahore 136-Day Extreme Smog Episode Replay (2024-10-07 to 2025-02-19)</h2>
+              <p class="muted">Daily PM2.5 (`230.3 µg/m³` episode avg) alongside Punjab PK + Punjab/Haryana IN fire hotspots, inversion hours, and wind speed.</p>
+            </div>
+          </div>
+          <div id="episode-replay-chart" class="chart-md"></div>
+        </div>
+
+        <div class="panel span-2">
+          <div class="panel-head">
+            <h3>Mann-Kendall Trend Tests &amp; Sen's Slope</h3>
+          </div>
+          <div class="table-wrap">
+            <table id="mk-table">
+              <thead>
+                <tr>
+                  <th>Series Type</th><th>Span</th><th>Points</th><th>Sen's Slope</th><th>p-value</th><th>Verdict (p &le; 0.05)</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: WHAT-IF POLICY SIMULATOR -->
+    <section class="tab-panel" id="tab-simulate">
+      <div class="grid-sim">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Scenario Inputs (Pure-NumPy GBDT)</h2>
+              <p class="muted">Adjust meteorology, stubble-fire abatement, and policy flags. Predictions are model estimates, not stored warehouse measurements.</p>
+            </div>
+          </div>
+
+          <div class="preset-row">
+            <button class="btn btn-ghost sim-preset" data-preset="smog">Nov Smog Peak</button>
+            <button class="btn btn-ghost sim-preset" data-preset="rain">Post-Rain Washout</button>
+            <button class="btn btn-ghost sim-preset" data-preset="policy">50% Fire Cut + Emergency</button>
+          </div>
+
+          <form id="sim-form" class="sim-grid">
+            <div class="sim-field">
+              <label for="sim-city">City</label>
+              <select id="sim-city"></select>
+            </div>
+            <div class="sim-field">
+              <label for="sim-month">Month</label>
+              <select id="sim-month">
+                <option value="1">January (Winter/Smog)</option>
+                <option value="2">February (Winter)</option>
+                <option value="3">March (Spring)</option>
+                <option value="4">April (Spring)</option>
+                <option value="5">May (Summer)</option>
+                <option value="6">June (Summer)</option>
+                <option value="7">July (Monsoon)</option>
+                <option value="8">August (Monsoon)</option>
+                <option value="9">September (Summer)</option>
+                <option value="10">October (Autumn/Stubble)</option>
+                <option value="11" selected>November (Peak Smog)</option>
+                <option value="12">December (Winter/Smog)</option>
+              </select>
+            </div>
+            <div class="sim-field">
+              <label>Temperature: <span class="mono" id="val-temp">16.0</span> °C</label>
+              <input type="range" id="sim-temp" min="-2" max="45" step="0.5" value="16" />
+            </div>
+            <div class="sim-field">
+              <label>Humidity: <span class="mono" id="val-hum">72</span> %</label>
+              <input type="range" id="sim-hum" min="10" max="100" step="1" value="72" />
+            </div>
+            <div class="sim-field">
+              <label>Wind Speed: <span class="mono" id="val-wind">5.5</span> km/h</label>
+              <input type="range" id="sim-wind" min="0.5" max="35" step="0.5" value="5.5" />
+            </div>
+            <div class="sim-field">
+              <label>Rain: <span class="mono" id="val-rain">0.0</span> mm</label>
+              <input type="range" id="sim-rain" min="0" max="50" step="0.5" value="0" />
+            </div>
+            <div class="sim-field">
+              <label>Foggy Hours: <span class="mono" id="val-fog">4</span> h/day</label>
+              <input type="range" id="sim-fog" min="0" max="24" step="1" value="4" />
+            </div>
+            <div class="sim-field">
+              <label>Thermal Inversion Hours: <span class="mono" id="val-inv">8</span> h/day</label>
+              <input type="range" id="sim-inv" min="0" max="24" step="1" value="8" />
+            </div>
+            <div class="sim-field span-2">
+              <label>Crop Fire Abatement (Punjab PK + IN): <span class="mono" id="val-fire">0</span>% reduction</label>
+              <input type="range" id="sim-fire" min="0" max="100" step="5" value="0" />
+            </div>
+            <div class="sim-flags span-2">
+              <label class="chk"><input type="checkbox" id="sim-emergency" /> Smog Emergency Order</label>
+              <label class="chk"><input type="checkbox" id="sim-weekend" /> Weekend</label>
+              <label class="chk"><input type="checkbox" id="sim-ramadan" /> Ramadan</label>
+              <label class="chk"><input type="checkbox" id="sim-eid" /> Eid</label>
+              <label class="chk"><input type="checkbox" id="sim-ref" checked /> Reference-Scale Sensor</label>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel sim-output">
+          <div class="panel-head">
+            <div>
+              <h2>Predicted Daily Air Quality</h2>
+              <span class="badge badge-model">MODEL ESTIMATE &middot; EPA 2024 AQI</span>
+            </div>
+          </div>
+          <div id="sim-gauge" class="chart-gauge"></div>
+          <div class="sim-metrics">
+            <div class="sim-stat">
+              <span>Predicted PM2.5</span>
+              <strong class="mono" id="sim-pm25">--</strong>
+            </div>
+            <div class="sim-stat">
+              <span>&plusmn; MAE Band</span>
+              <strong class="mono" id="sim-band">--</strong>
+            </div>
+            <div class="sim-stat">
+              <span>Est. Safe Hours</span>
+              <strong class="mono" id="sim-safe">--</strong>
+            </div>
+            <div class="sim-stat">
+              <span>City CV Accuracy</span>
+              <strong class="mono" id="sim-cv">--</strong>
+            </div>
+          </div>
+          <div class="advisory-box" id="sim-advisory">--</div>
+          <div class="warn-box hidden" id="sim-consistency-note"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: OLAP CUBE EXPLORER -->
+    <section class="tab-panel" id="tab-olap">
+      <div class="controls-card">
+        <div class="breadcrumb" id="olap-breadcrumb"></div>
+        <div class="control-group">
+          <label for="olap-year">Year Filter</label>
+          <select id="olap-year">
+            <option value="">All Years (2021–2026)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label for="olap-stype">City/Province Tier</label>
+          <select id="olap-stype">
+            <option value="Reference">Reference</option>
+            <option value="Low-cost">Low-cost</option>
+          </select>
+        </div>
+        <button class="btn btn-ghost" id="btn-olap-reset">Reset to Provinces</button>
+      </div>
+
+      <div class="grid-2col">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 id="olap-title">Province Roll-Up (Click Any Row to Drill Down)</h2>
+              <p class="muted">Hierarchy: Province &rarr; City &rarr; Station (Reference &amp; Low-cost separated) &rarr; Hour of Day</p>
+            </div>
+          </div>
+          <div id="olap-chart" class="chart-md"></div>
+          <div class="table-wrap mt-12">
+            <table id="olap-table">
+              <thead id="olap-thead"></thead>
+              <tbody id="olap-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Calendar Event Impact vs Season-Matched Baseline</h2>
+              <p class="muted">Compares verified event days (`vw_event_effect`) against non-event days in the same season.</p>
+            </div>
+          </div>
+          <div id="event-effect-chart" class="chart-lg"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: DATA QUALITY X-RAY -->
+    <section class="tab-panel" id="tab-quality">
+      <div class="grid-2col">
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Data Quality Rejections (`air_stg.dq_rejects`)</h3>
+          </div>
+          <div id="dq-rejects-chart" class="chart-sm"></div>
+          <div class="table-wrap mt-12">
+            <table id="dq-table">
+              <thead><tr><th>Reason</th><th>Rows Rejected</th><th>Min Value</th><th>Max Value</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Station `zone_type` Classification (`dim_station`)</h3>
+          </div>
+          <div id="zone-chart" class="chart-sm"></div>
+          <div class="caveat-list">
+            <strong>Honest Coverage Caveats:</strong>
+            <ul>
+              <li><code>no2</code>, <code>so2</code>, <code>co</code>, <code>o3</code> have <code>0</code> rows in Pakistan OpenAQ (`pm10` has `5,867` raw rows).</li>
+              <li>5 cities (<code>Faisalabad</code>, <code>Rawalpindi</code>, <code>Gujranwala</code>, <code>Multan</code>, <code>Quetta</code>) have no Reference monitors and start May/June 2025.</li>
+              <li>Reference feeds stop Mar 2025 (Lahore, Karachi, Peshawar) and Feb 2026 (Islamabad); NASA FIRMS ends <code>2026-11-02</code>.</li>
+              <li><code>Hyderabad</code> (<code>240</code> rows) exists in <code>fact_satellite_monthly</code> (`2005–2024`) with <code>0</code> OpenAQ ground rows; satellite <code>no2</code> is in <code>molecules/cm&sup2;</code>.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="panel span-2">
+          <div class="panel-head">
+            <h3>Top 100 Stations by Hourly Coverage (`fact_air_quality`)</h3>
+          </div>
+          <div class="table-wrap tall">
+            <table id="station-quality-table">
+              <thead>
+                <tr>
+                  <th>Station</th><th>City</th><th>Type</th><th>Zone</th><th>Pollutant</th>
+                  <th>Span</th><th>Hours Present</th><th>Completeness %</th><th>Interpolated %</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel span-2">
+          <div class="panel-head">
+            <h3>Pipeline Audit Stream (`air_stg.etl_log`)</h3>
+          </div>
+          <div class="table-wrap">
+            <table id="etl-log-table">
+              <thead>
+                <tr><th>Run ID</th><th>Timestamp</th><th>Step</th><th>Source</th><th>Read</th><th>Loaded</th><th>Rejected</th><th>Note</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

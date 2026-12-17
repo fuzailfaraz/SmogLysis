@@ -2,64 +2,82 @@
   "Faisalabad": {
     "n_days": 524,
     "cv_folds": 5,
-    "cv_r2": 0.7736,
-    "cv_mae_ugm3": 25.88,
+    "cv_r2": 0.7907,
+    "cv_mae_ugm3": 24.94,
+    "chrono_holdout_r2": -0.5908,
+    "chrono_holdout_mae_ugm3": 49.26,
     "mean_pm25": 107.2
   },
   "Gujranwala": {
     "n_days": 534,
     "cv_folds": 5,
-    "cv_r2": 0.8553,
-    "cv_mae_ugm3": 19.73,
+    "cv_r2": 0.8536,
+    "cv_mae_ugm3": 19.7,
+    "chrono_holdout_r2": 0.6683,
+    "chrono_holdout_mae_ugm3": 24.2,
     "mean_pm25": 98.2
   },
   "Islamabad": {
     "n_days": 1605,
     "cv_folds": 5,
-    "cv_r2": 0.7293,
-    "cv_mae_ugm3": 13.3,
+    "cv_r2": 0.7304,
+    "cv_mae_ugm3": 13.63,
+    "chrono_holdout_r2": 0.5581,
+    "chrono_holdout_mae_ugm3": 12.82,
     "mean_pm25": 55.7
   },
   "Karachi": {
     "n_days": 1472,
     "cv_folds": 5,
-    "cv_r2": 0.7284,
-    "cv_mae_ugm3": 10.89,
+    "cv_r2": 0.7381,
+    "cv_mae_ugm3": 10.68,
+    "chrono_holdout_r2": 0.5375,
+    "chrono_holdout_mae_ugm3": 7.48,
     "mean_pm25": 46.7
   },
   "Lahore": {
     "n_days": 1668,
     "cv_folds": 5,
-    "cv_r2": 0.7941,
-    "cv_mae_ugm3": 28.0,
+    "cv_r2": 0.7862,
+    "cv_mae_ugm3": 29.06,
+    "chrono_holdout_r2": 0.511,
+    "chrono_holdout_mae_ugm3": 28.19,
     "mean_pm25": 117.6
   },
   "Multan": {
     "n_days": 531,
     "cv_folds": 5,
-    "cv_r2": 0.8279,
-    "cv_mae_ugm3": 21.05,
+    "cv_r2": 0.8341,
+    "cv_mae_ugm3": 19.99,
+    "chrono_holdout_r2": 0.6955,
+    "chrono_holdout_mae_ugm3": 29.25,
     "mean_pm25": 95.0
   },
   "Peshawar": {
     "n_days": 1567,
     "cv_folds": 5,
-    "cv_r2": 0.6775,
-    "cv_mae_ugm3": 24.57,
+    "cv_r2": 0.6772,
+    "cv_mae_ugm3": 24.71,
+    "chrono_holdout_r2": 0.2496,
+    "chrono_holdout_mae_ugm3": 24.64,
     "mean_pm25": 87.4
   },
   "Quetta": {
     "n_days": 531,
     "cv_folds": 5,
-    "cv_r2": 0.5438,
-    "cv_mae_ugm3": 8.79,
+    "cv_r2": 0.4885,
+    "cv_mae_ugm3": 8.82,
+    "chrono_holdout_r2": -0.0686,
+    "chrono_holdout_mae_ugm3": 10.32,
     "mean_pm25": 34.9
   },
   "Rawalpindi": {
     "n_days": 547,
     "cv_folds": 5,
-    "cv_r2": 0.8528,
-    "cv_mae_ugm3": 12.19,
+    "cv_r2": 0.8558,
+    "cv_mae_ugm3": 11.92,
+    "chrono_holdout_r2": 0.6815,
+    "chrono_holdout_mae_ugm3": 12.58,
     "mean_pm25": 60.3
   }
 }

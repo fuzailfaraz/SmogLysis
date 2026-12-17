@@ -64,3 +64,26 @@ All deviations, bug fixes, and schema/pipeline adjustments are logged here with 
     - *Reason:* Copied `pk_city_monthly_final.csv` to `data/raw/satellite/` (preserving root original), added `sat` flattening in `extract.py` (`month` `YYYY-MM-DD` -> `year`, `month`), added `Hyderabad` (`Sindh`, `is_core_city = 0`) to `dim_city` (`10` cities total) per user approval, and loaded `1,920` rows into `stg_satellite` -> `fact_satellite_monthly` (`2005`–`2024`, `8` cities). Updated `09_tests.sql` (`dim_city_count_10`) and documented `no2` as `molecules/cm²`.
 16. **Added deterministic, idempotent `zone_type` classification (`sql/04_integration_dims.sql`):**
     - *Reason:* Populated `dim_station.zone_type` (`Residential`: 152, `Unknown`: 109, `Peri-Urban`: 29, `Industrial`: 22, `Traffic`: 19, `Reference/Embassy`: 5) using station metadata regexes and `> 12 km` city-center distance without altering the 40 km `city_key` mapping.
+
+---
+
+## Step 2 — Runtime & API Reliability Fixes (`analytics/`, `app/main.py`)
+
+17. **Replaced `scipy`/`sklearn`/`pymannkendall` runtime dependencies with pure NumPy/Pandas equivalents (`analytics/calibration.py`, `analytics/trends.py`, `analytics/simulator.py`):**
+    - *Reason:* Windows Application Control on this host blocks compiled `.pyd` extensions inside `scipy` and `scikit-learn`. Reimplemented OLS calibration, tie-corrected Mann-Kendall + Sen's slope (exact numerical match to `pymannkendall`), and a pure-NumPy CART GBDT (`simulator_models.json` instead of `.joblib`), plus added 20% chronological holdout metrics alongside 5-fold CV and a warm-temp/inversion consistency warning.
+18. **Added Karachi calibration quality gate & fixed `/api/map`, `/api/trends`, `/api/overview`, and `/api/olap` bugs (`analytics/calibration.py`, `app/main.py`):**
+    - *Reason:* Enforced `MIN_CALIBRATION_R2 = 0.50` so Karachi's weak 85-day overlap fit (`R² = 0.1028`, `+66.67` intercept) falls back to the pooled model (`R² = 0.8804`) with an explicit warning. Fixed `pm10` bleed-through in `/api/map`'s `fact_air_quality_daily` `LEFT JOIN`, added AQI/category enrichment on `/api/map`, replaced hardcoded `ff.region_key = 1` in `/api/trends` with `region_name = 'Punjab_PK'` (+ `Punjab_Haryana_IN`), updated `is_pooled_fallback` propagation in `/api/overview`, scoped `/api/olap` province event filters, and added `GET /api/meta`.
+
+---
+
+## Step 3 (Phase D) — Interactive Observatory Frontend (`app/static/`)
+
+19. **Built 5-tab Interactive Observatory UI (`app/static/index.html`, `app/static/styles.css`, `app/static/app.js`):**
+    - *Features:* Global Sensor Tier Lens (`Reference Only` | `Low-cost Raw` | `Calibrated Estimate` with live R² disclosure banner), Leaflet Geo-Wind & Cross-Border Fire Attribution map with 24h playback and `zone_type` filter, 20-year Satellite (`2005–2024`) + Ground (`2021–2026`) Time Machine with Mann-Kendall slopes and Lahore 136-day episode replay, Pure-NumPy GBDT What-If Policy Simulator with EPA 2024 AQI gauge, clickable Province→City→Station→Hour OLAP Explorer with season-matched event impacts, and Data Quality X-Ray.
+
+---
+
+## Step 4 (Phase E) — Tests, Packaging & Documentation Sync
+
+20. **Added `requirements.txt`, `tests/test_api_and_models.py`, and updated `README.md`:**
+    - *Reason:* Codified runtime dependencies (excluding `scipy`/`scikit-learn` blocked by host Application Control), added automated `pytest` verification for US EPA 2024 AQI parity against live SQL, calibration safeguards, Mann-Kendall math, simulator bounds, and FastAPI endpoints, and updated `README.md` for 10 cities + 1,920 satellite rows + Observatory launch instructions.
