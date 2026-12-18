@@ -480,3 +480,6 @@ def get_quality():
         "station_quality_top100": stations,
         "zone_breakdown": zones,
     }
+
+
+app.mount("/", StaticFiles(directory=str(STATIC_DIR), html=True), name="static_root")
